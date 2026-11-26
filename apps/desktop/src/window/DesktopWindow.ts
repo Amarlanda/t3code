@@ -331,6 +331,12 @@ function getWindowTitleBarOptions(
     };
   }
 
+  // Linux draws no window buttons: a tiling compositor closes the window, and the close X
+  // sat where the right panel's own controls are.
+  if (platform === "linux") {
+    return { titleBarStyle: "hidden" };
+  }
+
   return {
     titleBarStyle: "hidden",
     titleBarOverlay: {
