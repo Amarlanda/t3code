@@ -1,6 +1,10 @@
+import { XIcon } from "lucide-react";
+
 import { usePreviewPanelInlineSize } from "../../hooks/usePreviewPanelInlineSize";
 import { RightPanelSheet } from "../RightPanelSheet";
 import { RightPanelTabs, type RightPanelTabsProps } from "../RightPanelTabs";
+import { Button } from "../ui/button";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 type ChatRightPanelProps = Omit<RightPanelTabsProps, "mode" | "inlineSize" | "maximized"> & {
   readonly sheet: boolean;
@@ -44,8 +48,36 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
         {...tabs}
         mode="sheet"
         inlineSize={inlineSize}
-        layoutControls={layoutControls}
+        layoutControls={
+          <>
+            {layoutControls}
+            {tabs.open === true ? <CloseRightPanelSheetButton onClose={onCloseSheet} /> : null}
+          </>
+        }
       />
     </RightPanelSheet>
+  );
+}
+
+// The sheet sits below the title bar, so its own close stays clear of the native window X.
+function CloseRightPanelSheetButton(props: { readonly onClose: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            aria-label="Close panel"
+            className="shrink-0"
+            size="icon-sm"
+            variant="ghost"
+            onClick={props.onClose}
+            data-right-panel-sheet-close
+          />
+        }
+      >
+        <XIcon className="size-4" />
+      </TooltipTrigger>
+      <TooltipPopup side="bottom">Close panel</TooltipPopup>
+    </Tooltip>
   );
 }
