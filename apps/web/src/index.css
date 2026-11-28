@@ -2638,3 +2638,26 @@ code {
   outline: 2px solid var(--info);
   outline-offset: -1px;
 }
+
+/* Vim normal and visual mode in the prompt turn the outline amber and show a block cursor. */
+[data-chat-composer-surface="true"]:has(
+  [data-composer-rich-text]:focus:not([data-vim-mode="insert"])
+) {
+  outline-color: var(--warning);
+}
+
+.composer-tiptap:not([data-vim-mode="insert"]) {
+  caret-color: transparent;
+}
+
+.composer-tiptap:focus .composer-vim-cursor {
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--warning) 55%, transparent);
+}
+
+.composer-vim-cursor-empty {
+  display: inline-block;
+  width: 0.6ch;
+  height: 1.2em;
+  vertical-align: text-bottom;
+}

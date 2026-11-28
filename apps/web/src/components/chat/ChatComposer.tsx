@@ -208,6 +208,8 @@ import {
   ComposerQueuedAttachmentRow,
   ComposerRestingImagePreviews,
 } from "./ComposerAttachmentStrip";
+import { ComposerVoiceModeButton } from "./ComposerVoiceModeButton";
+import { ComposerVimStatus } from "./ComposerVimStatus";
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
@@ -3632,8 +3634,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     "hidden sm:flex",
                 )}
               >
-                {composerAttachButton && !dictationTakesFooter ? (
-                  <div className="me-2">{composerAttachButton}</div>
+                {!dictationTakesFooter ? (
+                  <div className="me-2 flex shrink-0 items-center gap-0.5">
+                    {gitCwd ? (
+                      <ComposerVoiceModeButton environmentId={environmentId} cwd={gitCwd} />
+                    ) : null}
+                    {composerAttachButton}
+                    <ComposerVimStatus />
+                  </div>
                 ) : null}
                 <div
                   data-chat-composer-actions="right"

@@ -132,6 +132,9 @@ it.each([true, false])("leaves and re-enters the composer with rich text %s", as
   await expect.element(prompt).toHaveFocus();
   menuOpen = false;
   await userEvent.keyboard("{Escape}");
+  await expect.element(screen.getByText("-- PROMPT NORMAL --")).toBeVisible();
+  await expect.element(prompt).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
   await expect.element(screen.getByText("-- NORMAL --")).toBeVisible();
   await expect.element(prompt).not.toHaveFocus();
 
@@ -163,14 +166,14 @@ it.each([true, false])("leaves and re-enters the composer with rich text %s", as
   await expect.element(prompt).toHaveTextContent("");
   await expect.element(screen.getByText("-- INSERT --")).toBeVisible();
 
-  await userEvent.keyboard("{Escape}{ArrowLeft}");
+  await userEvent.keyboard("{Escape}{Escape}{ArrowLeft}");
   await expect.element(screen.getByRole("button", { name: "A thread" })).toHaveFocus();
   await expect.element(screen.getByText("-- SIDEBAR --")).toBeVisible();
   await userEvent.click(prompt);
   await expect.element(prompt).toHaveFocus();
   await expect.element(screen.getByText("-- INSERT --")).toBeVisible();
 
-  await userEvent.keyboard("{Escape}");
+  await userEvent.keyboard("{Escape}{Escape}");
   for (const [right, left] of [
     ["{ArrowRight}", "{ArrowLeft}"],
     ["l", "h"],

@@ -152,6 +152,7 @@ import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
+import * as AmarVoiceModes from "./amarVoice/AmarVoiceModes.ts";
 import * as ProjectEnrichment from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import {
@@ -921,6 +922,7 @@ it.effect.each([
       const responses = yield* Queue.unbounded<ServerConfigStreamEvent>();
       const configRpcServices = Layer.mergeAll(
         layerUnusedConfigRpcServices,
+        Layer.mock(AmarVoiceModes.AmarVoiceModes)({}),
         Layer.mock(ExternalLauncher.ExternalLauncher)({
           resolveAvailableEditors: () =>
             Deferred.succeed(discoveryStarted, undefined).pipe(
@@ -1179,6 +1181,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     const responses = yield* Queue.unbounded<unknown>();
     const configRpcServices = Layer.mergeAll(
       layerUnusedConfigRpcServices,
+      Layer.mock(AmarVoiceModes.AmarVoiceModes)({}),
       Layer.mock(ExternalLauncher.ExternalLauncher)({
         resolveAvailableEditors: () => Effect.succeed([]),
         resolveFileManagerRevealKind: () => Effect.undefined,
@@ -1597,6 +1600,7 @@ it.effect("a missing thread worktree gets its project's skills in the cwd snapsh
         ),
       ),
       Layer.mock(UsageLimitSources.UsageLimitSources)({ current: Effect.succeed([]) }),
+      Layer.mock(AmarVoiceModes.AmarVoiceModes)({}),
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
       Layer.mock(DirectEndpoints.DirectEndpoints)({}),
@@ -1685,6 +1689,7 @@ it.effect("a git action that fails partway still refreshes the repository status
         refreshStatus: (cwd) =>
           Deferred.succeed(refreshed, cwd).pipe(Effect.andThen(Effect.fail(refreshFailure))),
       }),
+      Layer.mock(AmarVoiceModes.AmarVoiceModes)({}),
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
       Layer.mock(UsageLimitSources.UsageLimitSources)({}),
@@ -1766,6 +1771,7 @@ it.effect("a publish whose push fails still refreshes the new remote", () =>
         refreshStatus: (cwd) =>
           Queue.offer(refreshes, `status ${cwd}`).pipe(Effect.andThen(Effect.die("unused"))),
       }),
+      Layer.mock(AmarVoiceModes.AmarVoiceModes)({}),
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
       Layer.mock(UsageLimitSources.UsageLimitSources)({}),
@@ -2145,6 +2151,7 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
     const dependencies = Layer.mergeAll(
       layerUnusedConfigRpcServices,
       Layer.fresh(layerConfigSources),
+      Layer.mock(AmarVoiceModes.AmarVoiceModes)({}),
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
       Layer.mock(UsageLimitSources.UsageLimitSources)({}),

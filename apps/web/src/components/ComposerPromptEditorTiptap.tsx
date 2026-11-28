@@ -110,6 +110,7 @@ import {
   groupUndoByChangeKind,
   markAsClipboardEdit,
 } from "~/composer-undo-grouping";
+import { ComposerVimExtension, handleComposerVimKeyDown } from "./composerVimExtension";
 import { collectInlineContextIds } from "~/lib/composerContextReferences";
 import { resolveDiffThemeName } from "~/lib/diffRendering";
 import { isRichTextFormattingShortcut } from "~/keybindings";
@@ -832,6 +833,7 @@ function createComposerExtensions(richText: boolean) {
     ComposerCitationExtension,
     ComposerContextReferenceExtension,
     ComposerChipSelectionExtension,
+    ComposerVimExtension,
     ...(richText
       ? [
           ComposerMarkdownSourceExtension,
@@ -1113,7 +1115,17 @@ function ComposerPromptEditorTiptapInner(
         handleDOMEvents: {
           // Composer commands keep precedence; otherwise true skips the editor's keymaps without
           // preventDefault, so a bound app command still runs.
-          keydown: (_view, event) => {
+          keydown: (view, event) => {
+            if (
+              handleComposerVimKeyDown(view, event, {
+                claimEscape: (escape) =>
+                  readCallbacks().onCommandKeyDown?.("Escape", escape) ?? false,
+                submit: (enter) =>
+                  readCallbacks().onCommandKeyDown?.("Enter", enter, false) ?? false,
+              })
+            ) {
+              return true;
+            }
             if (!isRichTextFormattingShortcut(event)) return false;
             if (readCallbacks().onCommandKeyDown?.(event.key, event)) {
               event.preventDefault();

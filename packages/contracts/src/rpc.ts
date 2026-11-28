@@ -78,6 +78,12 @@ import {
 } from "./acpRegistry.ts";
 import { ExternalLauncherError, LaunchEditorInput } from "./editor.ts";
 import {
+  AmarVoiceCliError,
+  AmarVoiceGetModeInput,
+  AmarVoiceModeResult,
+  AmarVoiceSetModeInput,
+} from "./amarVoice.ts";
+import {
   AuthAccessStreamError,
   AuthAccessStreamEvent,
   EnvironmentAuthorizationError,
@@ -425,6 +431,8 @@ export const WS_METHODS = {
   projectsCreateFromThread: "projects.createFromThread",
 
   shellOpenInEditor: "shell.openInEditor",
+  amarVoiceGetMode: "amarVoice.getMode",
+  amarVoiceSetMode: "amarVoice.setMode",
 
   filesystemBrowse: "filesystem.browse",
   filesystemGetMetadata: "filesystem.getMetadata",
@@ -1408,6 +1416,18 @@ const WsShellOpenInEditorRpc = Rpc.make(WS_METHODS.shellOpenInEditor, {
   error: Schema.Union([ExternalLauncherError, EnvironmentAuthorizationError]),
 });
 
+const WsAmarVoiceGetModeRpc = Rpc.make(WS_METHODS.amarVoiceGetMode, {
+  payload: AmarVoiceGetModeInput,
+  success: AmarVoiceModeResult,
+  error: Schema.Union([AmarVoiceCliError, EnvironmentAuthorizationError]),
+});
+
+const WsAmarVoiceSetModeRpc = Rpc.make(WS_METHODS.amarVoiceSetMode, {
+  payload: AmarVoiceSetModeInput,
+  success: AmarVoiceModeResult,
+  error: Schema.Union([AmarVoiceCliError, EnvironmentAuthorizationError]),
+});
+
 const WsFilesystemGetMetadataRpc = Rpc.make(WS_METHODS.filesystemGetMetadata, {
   payload: FilesystemGetMetadataInput,
   success: FilesystemGetMetadataResult,
@@ -2211,6 +2231,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsWriteFileRpc,
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,
+  WsAmarVoiceGetModeRpc,
+  WsAmarVoiceSetModeRpc,
   WsFilesystemBrowseRpc,
   WsFilesystemGetMetadataRpc,
   WsAgentSessionsScanRpc,
