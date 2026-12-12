@@ -1,4 +1,5 @@
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/contracts";
+import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { shortcutLabelForCommand } from "../keybindings";
@@ -25,51 +26,51 @@ type VimMode =
   | "ACTIONS"
   | "TERMINAL";
 
-const SHORTCUTS: ReadonlyArray<{ command: KeybindingCommand; label: string }> = [
-  { command: "sidebar.toggle", label: "Sidebar" },
-  { command: "terminal.toggle", label: "Terminal" },
-  { command: "terminal.cycleLayout", label: "Layout" },
-  { command: "commandPalette.toggle", label: "Commands" },
+const SHORTCUTS: ReadonlyArray<{ command: KeybindingCommand; label: string | Msg }> = [
+  { command: "sidebar.toggle", label: msg({ context: "shortcut action" })`Sidebar` },
+  { command: "terminal.toggle", label: msg({ context: "shortcut action" })`Terminal` },
+  { command: "terminal.cycleLayout", label: msg({ context: "shortcut action" })`Layout` },
+  { command: "commandPalette.toggle", label: msg({ context: "shortcut action" })`Commands` },
 ];
 const MODE_SHORTCUTS = {
-  INSERT: [{ shortcut: "Esc", label: "Vim normal mode" }],
+  INSERT: [{ shortcut: "Esc", label: msg("Vim normal mode") }],
   "PROMPT NORMAL": [
-    { shortcut: "i / a", label: "Insert" },
-    { shortcut: "v / V", label: "Visual" },
-    { shortcut: "Enter", label: "Send" },
-    { shortcut: "Esc", label: "Leave prompt" },
+    { shortcut: "i / a", label: msg({ context: "shortcut action" })`Insert` },
+    { shortcut: "v / V", label: msg({ context: "shortcut action" })`Visual` },
+    { shortcut: "Enter", label: msg({ context: "shortcut action" })`Send` },
+    { shortcut: "Esc", label: msg("Leave prompt") },
   ],
   "PROMPT VISUAL": [
-    { shortcut: "d / c / y", label: "Delete / change / yank" },
-    { shortcut: "Esc", label: "Normal mode" },
+    { shortcut: "d / c / y", label: msg("Delete / change / yank") },
+    { shortcut: "Esc", label: msg("Normal mode") },
   ],
   INPUT: [],
   TERMINAL: [],
   ACTIONS: [
-    { shortcut: "↑ / ↓", label: "Choose" },
-    { shortcut: "Enter", label: "Open" },
-    { shortcut: "← / h", label: "Conversation" },
+    { shortcut: "↑ / ↓", label: msg({ context: "shortcut action" })`Choose` },
+    { shortcut: "Enter", label: msg({ context: "shortcut action" })`Open` },
+    { shortcut: "← / h", label: msg({ context: "shortcut action" })`Conversation` },
   ],
   SEARCH: [
-    { shortcut: "Esc", label: "Clear / back" },
-    { shortcut: "↓", label: "Threads" },
+    { shortcut: "Esc", label: msg("Clear / back") },
+    { shortcut: "↓", label: msg({ context: "shortcut action" })`Threads` },
   ],
   NORMAL: [
-    { shortcut: "i", label: "Write" },
-    { shortcut: "← / h", label: "Threads" },
-    { shortcut: "→ / l", label: "Actions" },
-    { shortcut: "Tab", label: "Next area" },
+    { shortcut: "i", label: msg({ context: "shortcut action" })`Write` },
+    { shortcut: "← / h", label: msg({ context: "shortcut action" })`Threads` },
+    { shortcut: "→ / l", label: msg({ context: "shortcut action" })`Actions` },
+    { shortcut: "Tab", label: msg("Next area") },
   ],
   SIDEBAR: [
-    { shortcut: "j / k", label: "Move" },
-    { shortcut: "← / h", label: "Parent" },
-    { shortcut: "→ / l", label: "Conversation" },
-    { shortcut: "/", label: "Search" },
-    { shortcut: "r", label: "Rename" },
-    { shortcut: "m", label: "Menu" },
-    { shortcut: "Enter", label: "Open" },
+    { shortcut: "j / k", label: msg({ context: "shortcut action" })`Move` },
+    { shortcut: "← / h", label: msg({ context: "shortcut action" })`Parent` },
+    { shortcut: "→ / l", label: msg({ context: "shortcut action" })`Conversation` },
+    { shortcut: "/", label: msg({ context: "shortcut action" })`Search` },
+    { shortcut: "r", label: msg({ context: "shortcut action" })`Rename` },
+    { shortcut: "m", label: msg({ context: "shortcut action" })`Menu` },
+    { shortcut: "Enter", label: msg({ context: "shortcut action" })`Open` },
   ],
-} satisfies Record<VimMode, ReadonlyArray<{ shortcut: string; label: string }>>;
+} satisfies Record<VimMode, ReadonlyArray<{ shortcut: string; label: string | Msg }>>;
 
 function readActiveElement() {
   return document.activeElement;
@@ -116,8 +117,13 @@ export function VimModeBar({ keybindings }: { keybindings: ResolvedKeybindingsCo
     () => "NORMAL",
   );
   const [expanded, setExpanded] = useState(false);
+  const gt = useGT();
+  const m = useMessages();
   const { open, setOpen, isMobile, setOpenMobile } = useSidebar();
-  const modeRows = MODE_SHORTCUTS[mode];
+  const modeRows = MODE_SHORTCUTS[mode].map(({ shortcut, label }) => ({
+    shortcut,
+    label: m(label),
+  }));
   const rows = SHORTCUTS.flatMap(({ command, label }) => {
     const shortcut = shortcutLabelForCommand(keybindings, command, {
       context: {
@@ -126,7 +132,7 @@ export function VimModeBar({ keybindings }: { keybindings: ResolvedKeybindingsCo
         editableFocus: isEditableFocused(activeElement),
       },
     });
-    return shortcut ? [{ shortcut, label }] : [];
+    return shortcut ? [{ shortcut, label: m(label) }] : [];
   });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- document keydown listener for vim mode keys
@@ -142,10 +148,11 @@ export function VimModeBar({ keybindings }: { keybindings: ResolvedKeybindingsCo
         requestWorkspaceFocus({ area: "conversation", restore: false });
         return;
       }
+      // The timeline's scroller stands in for the conversation when it takes focus.
       if (
         document.activeElement !== document.body &&
         !document.activeElement?.matches(
-          '[data-workspace-area="conversation"], .shortcut-helper-toggle',
+          '[data-workspace-area="conversation"], [data-workspace-area="conversation"] [data-workspace-focus-default][tabindex="-1"], .shortcut-helper-toggle',
         )
       )
         return;
@@ -180,12 +187,12 @@ export function VimModeBar({ keybindings }: { keybindings: ResolvedKeybindingsCo
   }, [isMobile, open, setOpen, setOpenMobile]);
 
   return (
-    <aside aria-label="Shortcut helper" className="shortcut-helper" data-vim-mode={mode}>
+    <aside aria-label={gt`Shortcut helper`} className="shortcut-helper" data-vim-mode={mode}>
       <button
         type="button"
         className="shortcut-helper-toggle"
         aria-expanded={expanded}
-        aria-label={expanded ? "Collapse shortcut helper" : "Expand shortcut helper"}
+        aria-label={expanded ? gt`Collapse shortcut helper` : gt`Expand shortcut helper`}
         onClick={() => setExpanded(!expanded)}
       >
         <span aria-live="polite">-- {mode} --</span>

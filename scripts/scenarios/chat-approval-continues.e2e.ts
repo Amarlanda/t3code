@@ -16,7 +16,8 @@ test(
     await expect(screen.getByRole("button", "Permissions: Supervised").first()).toBeVisible();
 
     await send(screen, "Write the probe file");
-    const waiting = screen.getByText("Waiting for approval");
+    // A pending approval shows as one card named for what it asks.
+    const waiting = screen.getByRole("group", "Command approval");
     await expect(waiting).toBeVisible();
     await expect(screen.getByText("Created the requested probe file.")).toBeHidden();
     await app.screenshot("awaiting-approval");

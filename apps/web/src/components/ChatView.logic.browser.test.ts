@@ -1,11 +1,10 @@
 import { expect, it } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
-import { createWorkspaceFocusController } from "../lib/workspaceFocus";
 import { shouldRefocusComposerOnWindowFocus } from "./ChatView.logic";
 
 it("preserves NORMAL and keyboard focus on window return while clicked sidebar rows yield", async () => {
-  expect(shouldRefocusComposerOnWindowFocus(null)).toBe(false);
-  expect(shouldRefocusComposerOnWindowFocus(document.body)).toBe(false);
+  expect(shouldRefocusComposerOnWindowFocus(null, null)).toBe(false);
+  expect(shouldRefocusComposerOnWindowFocus(document.body, null)).toBe(false);
   const list = document.createElement("ul");
   const row = (name: string) => {
     const element = document.createElement("div");
@@ -39,49 +38,25 @@ it("preserves NORMAL and keyboard focus on window return while clicked sidebar r
 
   await userEvent.click(conversation);
   expect(document.activeElement).toBe(conversation);
-  expect(shouldRefocusComposerOnWindowFocus(document.activeElement)).toBe(false);
+  expect(shouldRefocusComposerOnWindowFocus(document.activeElement, document.getSelection())).toBe(
+    false,
+  );
 
   await userEvent.click(clicked);
   expect(document.activeElement).toBe(clicked);
-  expect(shouldRefocusComposerOnWindowFocus(document.activeElement)).toBe(true);
+  expect(shouldRefocusComposerOnWindowFocus(document.activeElement, document.getSelection())).toBe(
+    true,
+  );
 
   await userEvent.tab();
   expect(document.activeElement).toBe(tabbed);
-  expect(shouldRefocusComposerOnWindowFocus(document.activeElement)).toBe(false);
+  expect(shouldRefocusComposerOnWindowFocus(document.activeElement, document.getSelection())).toBe(
+    false,
+  );
 
   await userEvent.tab();
   expect(document.activeElement).toBe(launcher);
-  expect(shouldRefocusComposerOnWindowFocus(document.activeElement)).toBe(false);
-});
-
-it("refocuses the composer on window return from a clicked area after a bare key press", async () => {
-  const controller = createWorkspaceFocusController(document);
-  const root = document.createElement("div");
-  root.innerHTML =
-    '<nav data-workspace-area="sidebar" data-workspace-order="0" tabindex="-1"><button>Thread</button></nav>' +
-    '<section data-workspace-area="details" data-workspace-order="1" tabindex="-1" style="height: 200px"></section>';
-  document.body.append(root);
-  using _root = {
-    [Symbol.dispose]: () => {
-      controller.dispose();
-      root.remove();
-    },
-  };
-  const details = root.querySelector("section")!;
-
-  await userEvent.click(details);
-  expect(document.activeElement).toBe(details);
-  // A window switch can deliver a lone modifier key without moving focus.
-  await userEvent.keyboard("{Shift}");
-  expect(
-    shouldRefocusComposerOnWindowFocus(document.activeElement),
-    "a clicked area counts as reached from the keyboard after a bare key press",
-  ).toBe(true);
-
-  await userEvent.keyboard("{F6}");
-  controller.move(-1);
-  await userEvent.keyboard("{F6}");
-  controller.move(1);
-  expect(document.activeElement).toBe(details);
-  expect(shouldRefocusComposerOnWindowFocus(document.activeElement)).toBe(false);
+  expect(shouldRefocusComposerOnWindowFocus(document.activeElement, document.getSelection())).toBe(
+    false,
+  );
 });

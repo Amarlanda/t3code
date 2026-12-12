@@ -15,7 +15,7 @@ test(
 
     // Archiving may ask first, depending on the user's settings.
     await browser.onDialog("accept");
-    await chooseThreadAction(screen, "Old experiment", "Archive thread");
+    await chooseThreadAction(screen, "Old experiment", "Archive");
     await expect(threadRow(screen, "Old experiment")).toBeHidden();
     await expect(threadRow(screen, "Keep me around")).toBeVisible();
     await app.screenshot("archived");

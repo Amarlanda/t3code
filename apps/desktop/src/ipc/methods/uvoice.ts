@@ -1,5 +1,5 @@
-// @effect-diagnostics globalTimers:off -- Socket callbacks need bounded renderer deadlines outside an Effect fiber.
-// @effect-diagnostics nodeBuiltinImport:off -- Linux desktop adapter owns the local UVoice socket.
+// oxlint-disable effecttsgo/global-timers -- Socket callbacks need bounded renderer deadlines outside an Effect fiber.
+// oxlint-disable effecttsgo/node-builtin-import -- Linux desktop adapter owns the local UVoice socket.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";

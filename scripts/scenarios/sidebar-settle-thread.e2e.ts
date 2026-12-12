@@ -16,7 +16,7 @@ test(
     const shelf = screen.getByTestId("sidebar-settled-shelf-toggle");
     await expect(shelf).toHaveText(/Settled\s*0/);
 
-    await chooseThreadAction(screen, "Finished work", "Settle thread");
+    await chooseThreadAction(screen, "Finished work", "Settle");
     await expect(shelf).toHaveText(/Settled\s*1/);
     // The shelf starts closed, so the settled row leaves the list until it is opened.
     await expect.poll(() => sectionOf(browser, "Finished work")).toBe(null);
@@ -25,7 +25,7 @@ test(
     await expect.poll(() => sectionOf(browser, "Ongoing work")).toBe("active");
     await app.screenshot("settled");
 
-    await chooseThreadAction(screen, "Finished work", "Un-settle thread");
+    await chooseThreadAction(screen, "Finished work", "Un-settle");
     await expect(shelf).toHaveText(/Settled\s*0/);
     await expect.poll(() => sectionOf(browser, "Finished work")).toBe("active");
     await app.screenshot("unsettled");

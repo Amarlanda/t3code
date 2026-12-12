@@ -1,17 +1,18 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import { msg } from "gt-react";
 import { create } from "zustand";
 
 export const PIN_COLORS = [
-  { value: "blue", label: "Blue", hex: "#3b82f6" },
-  { value: "purple", label: "Purple", hex: "#a855f7" },
-  { value: "pink", label: "Pink", hex: "#ec4899" },
-  { value: "red", label: "Red", hex: "#ef4444" },
-  { value: "orange", label: "Orange", hex: "#f97316" },
-  { value: "yellow", label: "Yellow", hex: "#eab308" },
-  { value: "green", label: "Green", hex: "#22c55e" },
-  { value: "teal", label: "Teal", hex: "#14b8a6" },
+  { value: "blue", label: msg({ context: "colour name, pinned tab" })`Blue`, hex: "#3b82f6" },
+  { value: "purple", label: msg({ context: "colour name, pinned tab" })`Purple`, hex: "#a855f7" },
+  { value: "pink", label: msg({ context: "colour name, pinned tab" })`Pink`, hex: "#ec4899" },
+  { value: "red", label: msg({ context: "colour name, pinned tab" })`Red`, hex: "#ef4444" },
+  { value: "orange", label: msg({ context: "colour name, pinned tab" })`Orange`, hex: "#f97316" },
+  { value: "yellow", label: msg({ context: "colour name, pinned tab" })`Yellow`, hex: "#eab308" },
+  { value: "green", label: msg({ context: "colour name, pinned tab" })`Green`, hex: "#22c55e" },
+  { value: "teal", label: msg({ context: "colour name, pinned tab" })`Teal`, hex: "#14b8a6" },
 ] as const;
 
 export type PinnedThreadColor = (typeof PIN_COLORS)[number]["value"];

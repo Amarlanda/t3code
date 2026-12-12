@@ -1,3 +1,4 @@
+import { msg } from "gt-react";
 import { useEffect, useEffectEvent } from "react";
 import {
   CommandId,
@@ -12,6 +13,7 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import { readThreadShells, useThreadShell } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import { m } from "~/i18n/messages";
 import { toastManager } from "../ui/toast";
 
 function failedUVoiceResponse(
@@ -116,7 +118,7 @@ export function DesktopUVoiceCoordinator() {
     const report = (error: unknown) =>
       toastManager.add({
         type: "error",
-        title: "UVoice connection failed",
+        title: m(msg("UVoice connection failed")),
         description: error instanceof Error ? error.message : String(error),
       });
     const unsubscribe = bridge.onRequest((request) => {

@@ -21,9 +21,9 @@ test(
 
     // Only a pinned thread offers a colour.
     await row.secondaryTap();
-    await expect(screen.getByRole("menuitem", "Pin thread")).toBeVisible();
+    await expect(screen.getByRole("menuitem", "Pin")).toBeVisible();
     await expect(screen.getByRole("menuitem", "Change pin colour")).toBeHidden();
-    await screen.getByRole("menuitem", "Pin thread").tap();
+    await screen.getByRole("menuitem", "Pin").tap();
 
     // Pinning offers the colours straight away, with blue chosen.
     const picker = screen.getByRole("dialog", "Choose pinned tab colour");
@@ -50,7 +50,7 @@ test(
     // Back to the default, then unpinned rows carry no colour.
     await picker.getByRole("button", "Blue").tap();
     await expect(row).toHaveAttribute("style", BLUE);
-    await chooseThreadAction(screen, "Colourful thread", "Unpin thread");
+    await chooseThreadAction(screen, "Colourful thread", "Unpin");
     await expect(row).not.toHaveAttribute("style", BLUE);
   },
 );

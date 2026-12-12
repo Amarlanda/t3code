@@ -1,8 +1,10 @@
+import { msg, useGT } from "gt-react";
 import { useState } from "react";
 import { Volume2Icon } from "lucide-react";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import type { DesktopBridge, ScopedThreadRef } from "@t3tools/contracts";
+import { m } from "~/i18n/messages";
 import { toastManager } from "../ui/toast";
 
 async function sendVoiceResponse(
@@ -31,11 +33,11 @@ async function sendVoiceResponse(
           }
         : {}),
     });
-    toastManager.add({ type: "success", title: "Sent to UVoice" });
+    toastManager.add({ type: "success", title: m(msg("Sent to UVoice")) });
   } catch (error) {
     toastManager.add({
       type: "error",
-      title: "Could not send to UVoice",
+      title: m(msg("Could not send to UVoice")),
       description: error instanceof Error ? error.message : String(error),
     });
   }
@@ -54,7 +56,8 @@ export function MessageUVoiceButton({
 }) {
   const [busy, setBusy] = useState(false);
   const bridge = window.desktopBridge?.uvoice;
-  const label = bridge ? "Send to UVoice" : "UVoice requires the desktop app";
+  const gt = useGT();
+  const label = bridge ? gt`Send to UVoice` : gt`UVoice requires the desktop app`;
   const send = async () => {
     if (!bridge) return;
     setBusy(true);
@@ -78,7 +81,7 @@ export function MessageUVoiceButton({
       >
         <Volume2Icon className="size-3" />
       </TooltipTrigger>
-      <TooltipPopup side="top">{busy ? "Sending to UVoice…" : label}</TooltipPopup>
+      <TooltipPopup side="top">{busy ? gt`Sending to UVoice…` : label}</TooltipPopup>
     </Tooltip>
   );
 }

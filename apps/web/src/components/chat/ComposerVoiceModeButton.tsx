@@ -1,4 +1,5 @@
 import type { AmarVoiceMode, EnvironmentId } from "@t3tools/contracts";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import {
   MicIcon,
   MicOffIcon,
@@ -28,43 +29,43 @@ import { useComposerMenuProps } from "./composerEventScope";
 
 const MODES: ReadonlyArray<{
   readonly mode: AmarVoiceMode;
-  readonly label: string;
+  readonly label: string | Msg;
   readonly detail: string;
   readonly Icon: LucideIcon;
   readonly color: string;
 }> = [
   {
     mode: "duplex",
-    label: "Duplex",
-    detail: "Always listening",
+    label: msg({ context: "voice mode" })`Duplex`,
+    detail: msg("Always listening"),
     Icon: MicVocalIcon,
     color: "text-success",
   },
   {
     mode: "full",
-    label: "Half duplex",
-    detail: "Spoken conversation, turn by turn",
+    label: msg("Half duplex"),
+    detail: msg("Spoken conversation, turn by turn"),
     Icon: MicIcon,
     color: "text-info",
   },
   {
     mode: "only",
-    label: "Voice only",
-    detail: "Spoken answer, little on screen",
+    label: msg("Voice only"),
+    detail: msg("Spoken answer, little on screen"),
     Icon: Volume2Icon,
     color: "text-violet-500",
   },
   {
     mode: "summary",
-    label: "Summary",
-    detail: "Main points on screen, spoken line recorded",
+    label: msg({ context: "voice mode" })`Summary`,
+    detail: msg("Main points on screen, spoken line recorded"),
     Icon: SpeechIcon,
     color: "text-warning",
   },
   {
     mode: "off",
-    label: "Off",
-    detail: "No voice",
+    label: msg({ context: "voice mode" })`Off`,
+    detail: msg("No voice"),
     Icon: MicOffIcon,
     color: "text-muted-foreground",
   },
@@ -83,11 +84,13 @@ export function ComposerVoiceModeButton({
   const menuProps = useComposerMenuProps();
   const current = MODES.find((entry) => entry.mode === query.data?.mode) ?? null;
   const Icon = query.error ? TriangleAlertIcon : (current?.Icon ?? MicIcon);
+  const gt = useGT();
+  const m = useMessages();
   const label = query.error
-    ? `Voice mode unavailable: ${query.error}`
+    ? gt`Voice mode unavailable: ${{ error: String(query.error) }}`
     : current
-      ? `Voice mode: ${current.label}`
-      : "Voice mode loading";
+      ? gt`Voice mode: ${{ mode: m(current.label) }}`
+      : gt`Voice mode loading`;
 
   return (
     <Menu
@@ -121,7 +124,9 @@ export function ComposerVoiceModeButton({
       </Tooltip>
       <MenuPopup align="start" side="top" {...menuProps}>
         <MenuGroup>
-          <MenuGroupLabel>Voice for this repository</MenuGroupLabel>
+          <MenuGroupLabel>
+            <T>Voice for this repository</T>
+          </MenuGroupLabel>
           <MenuRadioGroup
             value={current?.mode ?? ""}
             onValueChange={(value) => {
@@ -137,8 +142,8 @@ export function ComposerVoiceModeButton({
                 <span className="flex min-w-0 items-center gap-2">
                   <entry.Icon className={cn("size-4", entry.color)} aria-hidden="true" />
                   <span className="flex min-w-0 flex-col">
-                    <span>{entry.label}</span>
-                    <span className="text-muted-foreground text-xs">{entry.detail}</span>
+                    <span>{m(entry.label)}</span>
+                    <span className="text-muted-foreground text-xs">{m(entry.detail)}</span>
                   </span>
                 </span>
               </MenuRadioItem>

@@ -184,6 +184,7 @@ it.effect("keeps app actions and inspects custom menu targets in window points",
         window,
         items: [{ id: "open", label: "Open" }],
         position: testCase.position,
+        source: Option.none(),
       });
       assert.deepEqual(selected, testCase.action === "Open" ? Option.some("open") : Option.none());
       assert.deepEqual(

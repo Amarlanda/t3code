@@ -21,7 +21,10 @@ test(
 
     await browser.keyboard.press("h");
     await expectMode(browser, "NORMAL");
-    await expect(screen.getByRole("region", "Conversation")).toBeFocused();
+    // The timeline's scroller stands in for the Conversation region, so arrow keys scroll it.
+    await expect(
+      browser.locator('[data-workspace-area="conversation"] [data-workspace-focus-default]'),
+    ).toBeFocused();
 
     // In NORMAL mode Tab moves to the next workspace area: the message input.
     await browser.keyboard.press("Tab");

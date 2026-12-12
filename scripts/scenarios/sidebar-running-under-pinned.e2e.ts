@@ -15,7 +15,7 @@ test(
     await t3.thread({ project, title: "Idle bystander", messages: ["third"] });
     await t3.open();
 
-    await chooseThreadAction(screen, "Pinned neighbour", "Pin thread");
+    await chooseThreadAction(screen, "Pinned neighbour", "Pin");
     await browser.keyboard.press("Escape");
     await expect.poll(() => sectionOf(browser, "Pinned neighbour")).toBe("pinned");
     await expect.poll(() => sectionOf(browser, "Busy worker")).toBe("active");

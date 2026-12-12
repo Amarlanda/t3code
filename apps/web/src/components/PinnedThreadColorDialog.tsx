@@ -1,3 +1,4 @@
+import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon } from "lucide-react";
 import { PIN_COLORS, usePinnedThreadColors } from "../pinnedThreadColors";
 import {
@@ -17,23 +18,27 @@ export function PinnedThreadColorDialog() {
   const storageError = usePinnedThreadColors((state) => state.storageError);
   const closePicker = usePinnedThreadColors((state) => state.closePicker);
   const setColor = usePinnedThreadColors((state) => state.setColor);
+  const gt = useGT();
+  const m = useMessages();
 
   return (
     <Dialog open={threadKey !== null} onOpenChange={(open) => !open && closePicker()}>
       <DialogPopup className="w-full sm:w-80">
         <DialogHeader>
-          <DialogTitle>Choose pinned tab colour</DialogTitle>
+          <DialogTitle>
+            <T>Choose pinned tab colour</T>
+          </DialogTitle>
           <DialogDescription>
-            Blue is the default. Choose a colour to save it on this device.
+            <T>Blue is the default. Choose a colour to save it on this device.</T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          <div className="grid grid-cols-4 gap-3" role="group" aria-label="Pinned tab colour">
+          <div className="grid grid-cols-4 gap-3" role="group" aria-label={gt`Pinned tab colour`}>
             {PIN_COLORS.map((option) => (
               <button
                 key={option.value}
                 type="button"
-                aria-label={option.label}
+                aria-label={m(option.label)}
                 aria-pressed={color === option.value}
                 className="flex min-h-12 items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 style={{ backgroundColor: option.hex }}

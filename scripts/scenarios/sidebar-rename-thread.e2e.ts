@@ -12,7 +12,7 @@ test(
     await t3.open();
     await expect(threadRow(screen, "Original title")).toBeVisible();
 
-    await chooseThreadAction(screen, "Original title", "Rename thread");
+    await chooseThreadAction(screen, "Original title", "Rename…");
     const input = screen.getByRole("textbox", "Thread title");
     await expect(input).toHaveValue("Original title");
     await input.fill("Renamed by scenario");
@@ -28,13 +28,13 @@ test(
     await app.screenshot("renamed-after-reload");
 
     // Escape abandons an edit.
-    await chooseThreadAction(screen, "Renamed by scenario", "Rename thread");
+    await chooseThreadAction(screen, "Renamed by scenario", "Rename…");
     await input.fill("Thrown away");
     await input.press("Escape");
     await expect(input).toBeHidden();
     await expect(threadRow(screen, "Renamed by scenario")).toBeVisible();
 
-    await chooseThreadAction(screen, "Renamed by scenario", "Rename thread");
+    await chooseThreadAction(screen, "Renamed by scenario", "Rename…");
     await input.fill("Original title");
     await input.press("Enter");
     await expect(threadRow(screen, "Original title")).toBeVisible();

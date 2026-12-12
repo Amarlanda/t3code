@@ -15,7 +15,7 @@ test(
     await expect(threadRow(screen, "Pin me please")).toBeVisible();
     await expect.poll(() => sectionOf(browser, "Pin me please")).toBe("active");
 
-    await chooseThreadAction(screen, "Pin me please", "Pin thread");
+    await chooseThreadAction(screen, "Pin me please", "Pin");
     // Pinning opens the colour picker; closing it keeps the default colour.
     const picker = screen.getByRole("dialog", "Choose pinned tab colour");
     await expect(picker).toBeVisible();
@@ -29,7 +29,7 @@ test(
     await expect.poll(() => sectionOf(browser, "Stay active")).toBe("active");
     await app.screenshot("pinned");
 
-    await chooseThreadAction(screen, "Pin me please", "Unpin thread");
+    await chooseThreadAction(screen, "Pin me please", "Unpin");
     await expect.poll(() => sectionOf(browser, "Pin me please")).toBe("active");
     await expect(
       threadRow(screen, "Pin me please").getByRole("button", "Unpin thread"),

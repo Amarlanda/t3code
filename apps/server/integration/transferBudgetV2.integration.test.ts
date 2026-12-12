@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Measures real local HTTP/WebSocket sockets.
+// oxlint-disable effecttsgo/node-builtin-import -- Measures real local HTTP/WebSocket sockets.
 import * as NodeHttp from "node:http";
 import * as NodeUtil from "node:util";
 import { assert, it } from "@effect/vitest";
@@ -19,7 +19,8 @@ import {
   OrchestrationV2ThreadBoundedSnapshot,
   OrchestrationV2ThreadDetailSnapshot,
   OrchestrationV2ThreadHistoryPage,
-  OrchestrationV2ShellSnapshot,
+  OrchestrationV2ShellHttpSnapshot,
+  OrchestrationV2ShellResumable,
   OrchestrationV2GetThreadProjectionError,
   OrchestrationV2GetShellSnapshotError,
   ProviderDriverKind,
@@ -36,6 +37,7 @@ import * as Context from "effect/Context";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
@@ -75,6 +77,8 @@ import {
 } from "./TransferBudgetReport.integration.ts";
 import { TRANSFER_HISTORY_TURN_COUNT } from "./fixtures/transferBudget.ts";
 import {
+  FLEET_PROJECT_IDENTITY,
+  fleetProjectCreated,
   LONG_TURN_THREAD_ID,
   longTurnThreadBatches,
   SHELL_IDLE_SUBAGENTS,
@@ -92,39 +96,66 @@ import {
 
 // The opt-ins current web and mobile clients send, as client-runtime's boundedThreadSnapshotHttp.ts,
 // threadHistoryHttp.ts, shellSnapshotHttp.ts, threads.ts and shell.ts send them. Each is `Required`,
-// so an opt-in added to a contract fails typecheck here until this test sends it.
+// so an opt-in added to a contract fails typecheck here until this test sends it. An omitted field
+// differs per request (a cursor, or what the client holds), so each scenario sends its own.
 const CLIENT_BOUNDED_OPT_INS = {
   compactTurnItems: "1",
   dedupeBodies: "1",
   compactIds: "1",
+  compactItemBodies: "1",
+  pruneOffWindowMessages: "1",
   deferWork: "1",
+  deferTurns: "1",
 } satisfies Required<typeof EnvironmentOrchestrationThreadBoundedSnapshotQuery.Type>;
-const CLIENT_HISTORY_OPT_INS = { compactIds: "1", deferWork: "1" } satisfies Required<
-  Omit<typeof EnvironmentOrchestrationThreadHistoryQuery.Type, "cursor" | "throughEntryId" | "view">
+const CLIENT_HISTORY_OPT_INS = {
+  dedupeBodies: "1",
+  compactIds: "1",
+  compactItemBodies: "1",
+  deferWork: "1",
+  deferTurns: "1",
+} satisfies Required<
+  Omit<
+    typeof EnvironmentOrchestrationThreadHistoryQuery.Type,
+    "cursor" | "throughEntryId" | "view" | "detach"
+  >
 >;
 const CLIENT_SHELL_OPT_INS = {
   omitIdleSubagents: "1",
   omitOlderSettled: "1",
-} satisfies Required<typeof EnvironmentOrchestrationShellSnapshotQuery.Type>;
+  compactShell: "1",
+  compactIds: "1",
+} satisfies Required<Omit<typeof EnvironmentOrchestrationShellSnapshotQuery.Type, "resumeFrom">>;
 const CLIENT_THREAD_SUBSCRIPTION = {
   requestCompletionMarker: true,
   acceptBoundedSnapshot: true,
   acceptDeferredWork: true,
+  acceptDeferredTurns: true,
   acceptCompactTurnItems: true,
   acceptCompactIds: true,
   acceptDedupedBodies: true,
+  acceptTextDeltas: true,
+  acceptCompactItemBodies: true,
+  acceptPrunedOffWindowMessages: true,
 } satisfies Required<Omit<OrchestrationV2SubscribeThreadInput, "threadId" | "afterSequence">>;
+type ShellResumeField = "afterSequence" | "httpSnapshotFallback" | "knownProjectIdentities";
 const CLIENT_SHELL_SUBSCRIPTION = {
   requestCompletionMarker: true,
   omitIdleSubagents: true,
   omitOlderSettled: true,
-} satisfies Required<
-  Omit<OrchestrationV2SubscribeShellInput, "afterSequence" | "httpSnapshotFallback">
->;
+  compactShell: true,
+  compactIds: true,
+  acceptShellDeltas: true,
+} satisfies Required<Omit<OrchestrationV2SubscribeShellInput, ShellResumeField>>;
 const query = (optIns: Readonly<Record<string, string>>) => new URLSearchParams(optIns).toString();
 const CLIENT_BOUNDED_QUERY = query(CLIENT_BOUNDED_OPT_INS);
 const CLIENT_HISTORY_QUERY = query(CLIENT_HISTORY_OPT_INS);
 const CLIENT_SHELL_QUERY = query(CLIENT_SHELL_OPT_INS);
+// A client that holds shell rows names their cursor in the same request.
+const clientShellResumeQuery = (resumeFrom: number) =>
+  query({
+    ...CLIENT_SHELL_OPT_INS,
+    resumeFrom: String(resumeFrom),
+  } satisfies Required<typeof EnvironmentOrchestrationShellSnapshotQuery.Type>);
 
 const decodeThreadSnapshot = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.toCodecJson(OrchestrationV2ThreadDetailSnapshot)),
@@ -136,12 +167,15 @@ const decodeHistoryPage = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.toCodecJson(OrchestrationV2ThreadHistoryPage)),
 );
 const decodeShellSnapshot = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(Schema.toCodecJson(OrchestrationV2ShellSnapshot)),
+  Schema.fromJsonString(Schema.toCodecJson(OrchestrationV2ShellHttpSnapshot)),
+);
+const decodeShellResumable = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.toCodecJson(OrchestrationV2ShellResumable)),
 );
 
 const layerPersistence = EventSink.layer.pipe(
   Layer.provideMerge(EventStore.layerFromOrchestrationEventStore),
-  Layer.provideMerge(ProjectionStore.layer),
+  Layer.provideMerge(ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest))),
   Layer.provideMerge(OrchestrationEventStore.layer),
   Layer.provideMerge(SqlitePersistence.layerMemory),
 );
@@ -154,9 +188,9 @@ const layerManagement = Layer.unwrap(
       getThreadSnapshot: (id) => projections.getThreadSnapshot(id).pipe(Effect.orDie),
       getThreadSnapshotWindow: (id, options) =>
         projections.getThreadSnapshotWindow(id, options).pipe(Effect.orDie),
-      getThreadHistoryPage: (id, cursor, throughEntryId, conversationOnly) =>
+      getThreadHistoryPage: (id, cursor, throughEntryId, conversationOnly, workMode) =>
         projections
-          .getThreadHistoryPage(id, cursor, throughEntryId, conversationOnly)
+          .getThreadHistoryPage(id, cursor, throughEntryId, conversationOnly, workMode)
           .pipe(Effect.orDie),
       getThreadShell: (id) => projections.getThreadShell(id).pipe(Effect.orDie),
       getShellSnapshot: (options) => projections.getShellSnapshot(options).pipe(Effect.orDie),
@@ -176,7 +210,7 @@ const layerEnrichment = Layer.unwrap(
     return Layer.mock(ProjectEnrichmentService.ProjectEnrichmentService)({
       getAvailable: () =>
         Effect.succeed({
-          repositoryIdentity: null,
+          repositoryIdentity: FLEET_PROJECT_IDENTITY,
           faviconPath: null,
           repositoryIdentityResolved: true,
         }),
@@ -263,10 +297,7 @@ const collectUntil = Effect.fn("transfer.collectUntil")(function* <T extends Str
 });
 type Subscription =
   | ({ readonly thread: ThreadId } & Pick<OrchestrationV2SubscribeThreadInput, "afterSequence">)
-  | ({ readonly shell: true } & Pick<
-      OrchestrationV2SubscribeShellInput,
-      "afterSequence" | "httpSnapshotFallback"
-    >);
+  | ({ readonly shell: true } & Pick<OrchestrationV2SubscribeShellInput, ShellResumeField>);
 function subscriptionStream(
   client: MeasuredWsClient,
   subscription: Subscription,
@@ -352,7 +383,7 @@ it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
           assert.equal(decodedThread.projection.turnItems.length, TRANSFER_HISTORY_TURN_COUNT * 6);
           assert.notInclude(Buffer.from(threadSnapshot.decodedBody).toString(), "digest=");
           const shellSnapshot = yield* measureHttpGet({
-            url: `${base}/api/orchestration/shell`,
+            url: `${base}/api/orchestration/shell?${CLIENT_SHELL_QUERY}`,
             headers: { [ORCHESTRATION_PROTOCOL_HEADER]: String(ORCHESTRATION_PROTOCOL_VERSION) },
           });
           assert.equal(shellSnapshot.status, 200);
@@ -387,8 +418,26 @@ it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
           // shells are skipped, so a turn split across batches may never yield an item at
           // the last sequence. Wait for the final shell instead.
           const finalShell = yield* projection.getThreadShell(THREAD_ID);
-          const shellTerminal = (item: StreamItem) =>
-            item.kind === "thread.updated" && NodeUtil.isDeepStrictEqual(item.thread, finalShell);
+          if (finalShell === null) return yield* Effect.die("Expected final thread shell");
+          const initialShell = decodedShell.threads[0];
+          if (initialShell === undefined) return yield* Effect.die("Expected initial thread shell");
+          const makeShellTerminal = () => {
+            let current = initialShell;
+            return (item: StreamItem) => {
+              if (item.kind === "thread.updated" && item.thread.id === THREAD_ID) {
+                current = item.thread;
+              } else if (item.kind === "thread.patched" && item.threadId === THREAD_ID) {
+                const patched: Record<string, unknown> = { ...current };
+                for (const [key, value] of Object.entries(item.patch)) {
+                  if (value !== undefined) patched[key] = value;
+                }
+                current = patched as typeof current;
+              } else {
+                return false;
+              }
+              return NodeUtil.isDeepStrictEqual(current, finalShell);
+            };
+          };
           const liveTurn = yield* collectUntil(tq, threadTerminal);
           yield* collectUntil(ttq, threadTerminal);
           // A direct check, so live dedupe stays guarded however small the turn gets.
@@ -401,7 +450,7 @@ it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
           );
           assert.equal(liveAnswer.length, 1);
           assert.equal(liveAnswer[0]!.textOmitted, true);
-          for (const queue of [sq, ssq]) yield* collectUntil(queue, shellTerminal);
+          for (const queue of [sq, ssq]) yield* collectUntil(queue, makeShellTerminal());
           const measuredTurnWebSocket = difference(thread.recorder.totals(), threadBefore);
           const measuredTurnShellWebSocket = difference(shell.recorder.totals(), shellBefore);
           const measuredTurnSecondClientWebSocket = difference(
@@ -428,6 +477,8 @@ it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
           const reconnectShell = { ...resumedShell.recorder.totals(), mode: shellMode };
           const reconnectSqlStatements = counter.count() - reconnectSqlStart;
           assert.equal(threadMode, "snapshot");
+          assert.equal(shellMode, "replay");
+          assert.equal(reconnectShell.messages, 1);
 
           const get = (path: string) =>
             measureHttpGet({
@@ -445,20 +496,22 @@ it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
               const workAnchor = rows.find((row) => row.item.deferredWork !== undefined);
               return { http, rows: rows.length, cursor: snapshot.historyCursor, workAnchor };
             });
-          const readHistoryPage = (cursor: string, query: string) =>
+          const readHistoryPage = (cursor: string, query: string, expectMore: boolean) =>
             Effect.gen(function* () {
               const http = yield* get(
                 `${longTurnPath}/history?cursor=${encodeURIComponent(cursor)}&${query}`,
               );
               const page = yield* decodeHistoryPage(decoded(http));
-              assert.isTrue(page.hasMoreHistory);
+              assert.equal(page.hasMoreHistory, expectMore);
               return { http, rows: page.items.length };
             });
           const readShell = (query: string) =>
             Effect.gen(function* () {
               const http = yield* get(`/api/orchestration/shell?${query}`);
-              const { threads, snapshotSequence } = yield* decodeShellSnapshot(decoded(http));
-              return { http, rows: threads.length, snapshotSequence };
+              const { threads, snapshotSequence, projectIdentities } = yield* decodeShellSnapshot(
+                decoded(http),
+              );
+              return { http, rows: threads.length, snapshotSequence, projectIdentities };
             });
           // A new socket, read until the subscription caught up or the server ended it.
           const open = (subscription: Subscription) =>
@@ -495,8 +548,12 @@ it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
           const longTurnRunningColdOpen = yield* readColdOpen(CLIENT_BOUNDED_QUERY);
           const { cursor } = longTurnRunningColdOpen;
           if (cursor === null) return yield* Effect.die("Expected older long-turn history");
-          const longTurnRunningHistoryPageLegacy = yield* readHistoryPage(cursor, "");
-          const longTurnRunningHistoryPage = yield* readHistoryPage(cursor, CLIENT_HISTORY_QUERY);
+          const longTurnRunningHistoryPageLegacy = yield* readHistoryPage(cursor, "", false);
+          const longTurnRunningHistoryPage = yield* readHistoryPage(
+            cursor,
+            CLIENT_HISTORY_QUERY,
+            false,
+          );
 
           // Once it finishes, its work stays on the server until a group is expanded.
           yield* sink.write({ events: finishLongTurn! });
@@ -506,7 +563,8 @@ it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
             return yield* Effect.die("Expected the finished long turn to defer its work");
           const longTurnWorkPage = yield* readHistoryPage(
             workAnchor.item.deferredWork.cursor,
-            `view=work&throughEntryId=${encodeURIComponent(workAnchor.sourceItemId)}&compactIds=1`,
+            `view=work&throughEntryId=${encodeURIComponent(workAnchor.sourceItemId)}&dedupeBodies=1&compactIds=1&compactItemBodies=1`,
+            true,
           );
           // Mobile opens a thread over the socket alone.
           const socketOpen = yield* open({ thread: LONG_TURN_THREAD_ID });
@@ -529,6 +587,8 @@ it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
 
           // The transfer thread plus the long-turn thread.
           const earlierThreads = decodedShell.threads.length + 1;
+          // The fleet's project is in a repository. Earlier phases have no project, as on `main`.
+          yield* (yield* ProjectStore.ProjectStoreV2).apply(fleetProjectCreated);
           yield* sink.write({ events: shellFleetEvents(provider) });
           const fleetShellLegacy = yield* readShell("");
           const fleetShell = yield* readShell(CLIENT_SHELL_QUERY);
@@ -536,13 +596,28 @@ it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
             fleetShellLegacy.rows,
             earlierThreads + SHELL_SETTLED_THREADS + SHELL_IDLE_SUBAGENTS,
           );
-          // A cold connect subscribes from the snapshot it just loaded.
+          const { projectIdentities } = fleetShell;
+          if (projectIdentities === undefined)
+            return yield* Effect.die("Expected the shell snapshot to name its project identities");
+          // A cold connect subscribes from the snapshot it just loaded and names its identities.
+          // Without them the resume sends the project again, in a marked snapshot.
           const fleetShellSubscribe = yield* open({
             shell: true,
             afterSequence: fleetShell.snapshotSequence,
+            knownProjectIdentities: projectIdentities,
           });
           assert.notInclude(fleetShellSubscribe.kinds, "snapshot");
-          // A cursor too old to replay is told to reload over HTTP, not sent a socket snapshot.
+          // A client that holds those rows asks the route whether they still resume, and keeps them.
+          const fleetShellResumeHttp = yield* get(
+            `/api/orchestration/shell?${clientShellResumeQuery(fleetShell.snapshotSequence)}`,
+          );
+          yield* decodeShellResumable(decoded(fleetShellResumeHttp));
+          const fleetShellResume = { http: fleetShellResumeHttp, rows: 0 };
+          // A cursor too old to replay, from before the fleet's 142 chats changed, gets the snapshot
+          // in the same answer: replaying that many rows is about 230 KB.
+          const staleShellReload = yield* readShell(clientShellResumeQuery(sequence));
+          assert.equal(staleShellReload.rows, fleetShell.rows);
+          // When that request fails, the socket tells the client to reload, with no snapshot.
           const staleShellResume = yield* open({
             shell: true,
             afterSequence: sequence,
@@ -551,6 +626,33 @@ it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
           assert.deepEqual(staleShellResume.kinds, ["snapshot-required"]);
 
           for (const events of staleTodoListThreadBatches(provider)) yield* sink.write({ events });
+          // The fleet's client comes back after a gap over the event replay's caps that changed one
+          // chat. It keeps its rows and replays that chat alone.
+          const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
+          const longGap = yield* applicationEvents.getReplayStats({
+            afterSequence: fleetShell.snapshotSequence,
+            throughSequence: yield* applicationEvents.latestApplicationSequence,
+          });
+          assert.isAbove(longGap.eventCount, 1_000);
+          const longGapShellResumeHttp = yield* get(
+            `/api/orchestration/shell?${clientShellResumeQuery(fleetShell.snapshotSequence)}`,
+          );
+          yield* decodeShellResumable(decoded(longGapShellResumeHttp));
+          const longGapShellResume = { http: longGapShellResumeHttp, rows: 0 };
+          const longGapShellReplay = yield* open({
+            shell: true,
+            afterSequence: fleetShell.snapshotSequence,
+            httpSnapshotFallback: true,
+            knownProjectIdentities: projectIdentities,
+          });
+          assert.deepEqual(
+            longGapShellReplay.items.flatMap((item) =>
+              item.kind === "synchronized"
+                ? []
+                : [item.kind === "thread.updated" ? item.thread.id : item.kind],
+            ),
+            [STALE_TODO_THREAD_ID],
+          );
           const staleTodoHttp = yield* get(
             `/api/orchestration/threads/${STALE_TODO_THREAD_ID}/bounded?${CLIENT_BOUNDED_QUERY}`,
           );
@@ -601,7 +703,11 @@ it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
             fleetShellLegacy,
             fleetShell,
             fleetShellSubscribe,
+            fleetShellResume,
+            staleShellReload,
             staleShellResume,
+            longGapShellResume,
+            longGapShellReplay,
             staleTodoColdOpen,
           } satisfies TransferBudgetRun;
         }).pipe(
@@ -628,5 +734,5 @@ it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
       if (path && contents) yield* fs.writeFileString(path, contents);
     yield* Effect.log(report);
     assert.deepEqual(transferBudgetViolations(runs), []);
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layerDigest))),
 );

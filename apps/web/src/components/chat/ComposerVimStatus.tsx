@@ -1,3 +1,4 @@
+import { msg, useMessages } from "gt-react";
 import { useRef, useSyncExternalStore } from "react";
 
 import { cn } from "~/lib/utils";
@@ -9,14 +10,15 @@ function subscribe(onChange: () => void) {
 }
 
 const STATUS = {
-  insert: { label: "IN", title: "Vim insert mode", shape: "rounded-full", color: "info" },
-  normal: { label: "NM", title: "Vim normal mode", shape: "rounded-[2px]", color: "warning" },
-  visual: { label: "VI", title: "Vim visual mode", shape: "rounded-none", color: "warning" },
+  insert: { label: "IN", title: msg("Vim insert mode"), shape: "rounded-full", color: "info" },
+  normal: { label: "NM", title: msg("Vim normal mode"), shape: "rounded-[2px]", color: "warning" },
+  visual: { label: "VI", title: msg("Vim visual mode"), shape: "rounded-none", color: "warning" },
 } as const;
 
 /** The prompt's Vim mode, coloured like the composer outline and shaped per mode. */
 export function ComposerVimStatus() {
   const ref = useRef<HTMLSpanElement>(null);
+  const m = useMessages();
   const mode = useSyncExternalStore(
     subscribe,
     () =>
@@ -32,7 +34,7 @@ export function ComposerVimStatus() {
     <span
       ref={ref}
       role="status"
-      aria-label={status.title}
+      aria-label={m(status.title)}
       data-composer-vim-status={mode}
       className={cn(
         "inline-flex h-4 min-w-6 items-center justify-center border px-1 font-mono text-3xs font-semibold leading-none select-none",
